@@ -1,0 +1,517 @@
+/* === PLANNER PAGE STYLING === */
+
+html,
+body,
+#app {
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+}
+
+/* ===== Algemene layout ===== */
+.planner-layout {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    background: #0f172a;
+    color: #e2e8f0;
+    font-family: var(--font-sans, 'Inter', sans-serif);
+    overflow: hidden;
+}
+
+/* ===== Header ===== */
+.header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 1rem;
+    background: #1e293b;
+    border-bottom: 1px solid #334155;
+}
+
+.logo {
+    font-weight: 600;
+    color: #3b82f6;
+    font-size: 1.25rem;
+}
+
+.nav-link {
+    color: #94a3b8;
+    text-decoration: none;
+    transition: color 0.2s;
+}
+
+.nav-link:hover {
+    color: #fff;
+}
+
+/* ===== Main area ===== */
+.planner-main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    padding: 1rem;
+    overflow: hidden;
+    min-height: 0;
+}
+
+/* ===== Filters ===== */
+.filters {
+    background: #1e293b;
+    padding: 1.5rem;
+    border-radius: 8px;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.15);
+    overflow-y: auto;
+    max-height: calc(100vh - 120px);
+}
+
+.filters-title {
+    font-size: 1.25rem;
+    font-weight: 600;
+    margin-bottom: 1.5rem;
+    color: #e2e8f0;
+}
+
+.filters-form {
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+}
+
+/* Form Groups */
+.form-group {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.form-group label,
+.form-group-label {
+    font-weight: 500;
+    color: #cbd5e1;
+    font-size: 0.875rem;
+    display: block;
+}
+
+.form-group input[type="text"],
+.form-group input[type="number"],
+.form-group select {
+    width: 100%;
+    padding: 0.625rem;
+    border-radius: 6px;
+    border: 1px solid #334155;
+    background: #0f172a;
+    color: #e2e8f0;
+    font-size: 0.875rem;
+    transition: all 0.2s;
+}
+
+.form-group input:focus,
+.form-group select:focus {
+    outline: none;
+    border-color: #3b82f6;
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+}
+
+.form-group input::placeholder {
+    color: #64748b;
+}
+
+/* Input with button (GPS) */
+.input-with-button {
+    display: flex;
+    gap: 0.5rem;
+}
+
+.input-with-button input {
+    flex: 1;
+}
+
+.btn-gps {
+    padding: 0.625rem 0.875rem;
+    background: #334155;
+    border: 1px solid #475569;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.2s;
+    font-size: 1rem;
+}
+
+.btn-gps:hover:not(:disabled) {
+    background: #475569;
+    border-color: #64748b;
+}
+
+.btn-gps:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+/* Checkbox Group */
+.checkbox-group {
+    display: flex;
+    flex-direction: column;
+    gap: 0.625rem;
+}
+
+.checkbox-label {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    cursor: pointer;
+    padding: 0.5rem;
+    border-radius: 4px;
+    transition: background 0.2s;
+}
+
+.checkbox-label:hover {
+    background: #0f172a;
+}
+
+.checkbox-label input[type="checkbox"] {
+    width: 1.125rem;
+    height: 1.125rem;
+    cursor: pointer;
+    accent-color: #3b82f6;
+}
+
+.checkbox-label span {
+    font-size: 0.875rem;
+    color: #cbd5e1;
+}
+
+/* Radio Group */
+.radio-group {
+    display: flex;
+    flex-direction: column;
+    gap: 0.625rem;
+}
+
+.radio-label {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    cursor: pointer;
+    padding: 0.5rem;
+    border-radius: 4px;
+    transition: background 0.2s;
+}
+
+.radio-label:hover {
+    background: #0f172a;
+}
+
+.radio-label input[type="radio"] {
+    width: 1.125rem;
+    height: 1.125rem;
+    cursor: pointer;
+    accent-color: #3b82f6;
+}
+
+.radio-label span {
+    font-size: 0.875rem;
+    color: #cbd5e1;
+}
+
+/* Generate Button */
+.btn-generate {
+    width: 100%;
+    padding: 0.875rem;
+    background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+    color: white;
+    font-weight: 600;
+    font-size: 0.9375rem;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.2s;
+    margin-top: 0.5rem;
+    box-shadow: 0 4px 6px -1px rgba(59, 130, 246, 0.2);
+}
+
+.btn-generate:hover:not(:disabled) {
+    background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+    box-shadow: 0 10px 15px -3px rgba(59, 130, 246, 0.3);
+    transform: translateY(-1px);
+}
+
+.btn-generate:active:not(:disabled) {
+    transform: translateY(0);
+}
+
+.btn-generate:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+/* ===== Map area ===== */
+.map-area {
+    flex: 1;
+    background: #1e293b;
+    border-radius: 8px;
+    overflow: hidden;
+    min-height: 400px;
+    display: flex;
+    align-items: stretch;
+    justify-content: center;
+    position: relative;
+    z-index: 0;
+}
+
+.leaflet-container {
+    height: 100% !important;
+    width: 100% !important;
+    z-index: 0;
+    border-radius: 8px;
+    background: #e5e7eb !important; /* Visible background to debug */
+}
+
+.map-placeholder {
+    color: #64748b;
+    text-align: center;
+    margin-top: 2rem;
+}
+
+/* ===== Route List ===== */
+.route-list {
+    background: #1e293b;
+    padding: 1.5rem;
+    border-radius: 8px;
+    max-width: 350px;
+    min-width: 300px;
+    overflow-y: auto;
+    max-height: calc(100vh - 120px);
+}
+
+.route-list h3 {
+    font-size: 1.25rem;
+    font-weight: 600;
+    margin-bottom: 0.5rem;
+    color: #e2e8f0;
+}
+
+.route-list-intro {
+    color: #94a3b8;
+    font-size: 0.875rem;
+    margin-bottom: 1.5rem;
+}
+
+/* Route Cards - Vertical Stack */
+.route-cards {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.route-card {
+    background: #0f172a;
+    border: 2px solid #334155;
+    border-radius: 8px;
+    padding: 1rem;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.route-card:hover {
+    border-color: #3b82f6;
+    box-shadow: 0 4px 12px rgba(59, 130, 246, 0.1);
+}
+
+.route-card.selected {
+    border-color: #3b82f6;
+    background: #1e293b;
+    box-shadow: 0 4px 12px rgba(59, 130, 246, 0.2);
+}
+
+.route-card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 0.75rem;
+}
+
+.route-card-header h4 {
+    font-size: 1rem;
+    font-weight: 600;
+    color: #e2e8f0;
+    margin: 0;
+    flex: 1;
+}
+
+.route-card-actions {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+}
+
+.selected-badge {
+    font-size: 0.75rem;
+    color: #3b82f6;
+    font-weight: 600;
+    padding: 0.25rem 0.5rem;
+    background: rgba(59, 130, 246, 0.1);
+    border-radius: 4px;
+}
+
+.btn-download-gpx {
+    font-size: 0.75rem;
+    padding: 0.375rem 0.625rem;
+    background: #334155;
+    border: 1px solid #475569;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: all 0.2s;
+    color: #e2e8f0;
+}
+
+.btn-download-gpx:hover {
+    background: #475569;
+    border-color: #64748b;
+}
+
+.route-description {
+    font-size: 0.875rem;
+    color: #cbd5e1;
+    line-height: 1.5;
+    margin-bottom: 0.75rem;
+}
+
+.route-stats {
+    display: flex;
+    gap: 1rem;
+    margin-bottom: 0.75rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid #334155;
+}
+
+.stat {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+}
+
+.stat-icon {
+    font-size: 1rem;
+}
+
+.stat-value {
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: #e2e8f0;
+}
+
+.route-highlights,
+.route-suitability {
+    font-size: 0.8125rem;
+    color: #94a3b8;
+    margin-top: 0.5rem;
+}
+
+.route-highlights strong,
+.route-suitability strong {
+    color: #cbd5e1;
+    font-weight: 600;
+}
+
+/* ===== Forms / Planner form ===== */
+.planner-form {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.planner-form label {
+    display: flex;
+    flex-direction: column;
+    font-weight: 500;
+}
+
+.planner-form input,
+.planner-form select {
+    padding: 0.5rem;
+    border-radius: var(--radius);
+    border: 1px solid #334155;
+    background: #0f172a;
+    color: #e2e8f0;
+}
+
+.submit-button {
+    padding: 0.75rem;
+    background-color: var(--color-primary, #3b82f6);
+    color: var(--color-light, #f8fafc);
+    border: none;
+    border-radius: var(--radius);
+    font-weight: bold;
+    cursor: pointer;
+    transition: background-color 0.2s;
+}
+
+.submit-button:hover {
+    background-color: #2563eb;
+}
+
+.response pre {
+    white-space: pre-wrap;
+    word-wrap: break-word;
+}
+
+/* ===== Responsive ===== */
+
+/* Mobile: Enable scrolling */
+@media (max-width: 767px) {
+    html,
+    body,
+    #app {
+        overflow: auto !important;
+        height: auto;
+        min-height: 100vh;
+    }
+    
+    .planner-layout {
+        overflow: auto !important;
+        height: auto;
+        min-height: 100vh;
+    }
+    
+    .planner-main {
+        overflow: visible !important;
+        height: auto;
+        min-height: auto;
+    }
+    
+    .filters {
+        max-height: none;
+    }
+    
+    .map-area {
+        min-height: 500px;
+        height: 70vh;
+        max-height: 800px;
+        width: 100%;
+    }
+    
+    .leaflet-container {
+        min-height: 500px !important;
+        height: 100% !important;
+        width: 100% !important;
+    }
+}
+
+/* Desktop: Keep fixed layout */
+@media (min-width: 768px) {
+    .planner-main {
+        flex-direction: row;
+        align-items: stretch;
+    }
+
+    .filters {
+        flex: 1;
+        max-width: 280px;
+    }
+
+    .map-area {
+        flex: 3;
+    }
+}

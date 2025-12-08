@@ -1,0 +1,10 @@
+{
+  "name": "PedalPilot",
+  "short_name": "PedalPilot",
+  "description": "Fietsroute planner met GPS tracking",
+  "start_url": "/planner",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#3b82f6",
+  "orientation": "portrait-primary"
+}

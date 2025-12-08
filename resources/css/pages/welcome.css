@@ -1,0 +1,66 @@
+/* === WELCOME PAGE STYLING === */
+
+.welcome-container {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    background-color: #f8fafc;
+    color: #1e293b;
+    padding: 2rem;
+}
+
+.welcome-title {
+    font-size: 2.5rem;
+    color: #2563eb;
+    font-weight: bold;
+    margin-bottom: 1rem;
+    text-align: center;
+}
+
+.welcome-subtitle {
+    margin-top: 1rem;
+    font-size: 1.125rem;
+    color: #475569;
+    text-align: center;
+}
+
+.welcome-cta {
+    margin-top: 2rem;
+    display: inline-block;
+    background-color: #2563eb;
+    color: white;
+    padding: 0.75rem 1.5rem;
+    border-radius: 0.5rem;
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+    transition: all 0.2s;
+    text-decoration: none;
+    font-weight: 500;
+}
+
+.welcome-cta:hover {
+    background-color: #1d4ed8;
+    box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+    transform: translateY(-2px);
+}
+
+.welcome-cta:active {
+    transform: translateY(0);
+}
+
+/* Dark mode support */
+@media (prefers-color-scheme: dark) {
+    .welcome-container {
+        background-color: #0f172a;
+        color: #e2e8f0;
+    }
+
+    .welcome-title {
+        color: #3b82f6;
+    }
+
+    .welcome-subtitle {
+        color: #94a3b8;
+    }
+}
