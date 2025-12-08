@@ -619,34 +619,66 @@ class RouteService
         // Add end point
         $points[] = $end;
         
-        // If no user waypoints and scenic/balanced route, add intelligent waypoints
+        // If no user waypoints, add intelligent or geometric waypoints for variation
         if (empty($criteria['waypoints'])) {
             $useIntelligentWaypoints = $this->shouldUseIntelligentWaypoints($criteria);
             
             if ($useIntelligentWaypoints && $preference !== 'fastest') {
                 // Use POI-based waypoints for scenic/balanced routes
                 $points = $this->findIntelligentWaypointsForRoute($start, $end, $criteria);
-            } elseif ($preference !== 'fastest') {
-                // Add simple geometric waypoints for variants
+            } else {
+                // Add geometric waypoints for variation - ALWAYS for all 3 variants
                 $variantIndex = $criteria['variantIndex'] ?? 0;
+                $requestedDistance = isset($criteria['distance']) ? $criteria['distance'] * 1000 : null; // km to meters
                 
-                if ($variantIndex > 0) {
-                    // Calculate midpoint with perpendicular offset
-                    $midLat = ($start[0] + $end[0]) / 2;
-                    $midLng = ($start[1] + $end[1]) / 2;
-                    
-                    $dx = $end[1] - $start[1];
-                    $dy = $end[0] - $start[0];
-                    
-                    // Use MUCH larger offsets for truly different routes
-                    $offsetMultipliers = [0, 0.3, -0.25]; // Left, right, and opposite directions
-                    $offsetMultiplier = $offsetMultipliers[$variantIndex % 3];
-                    $offsetLng = -$dy * $offsetMultiplier;
-                    $offsetLat = $dx * $offsetMultiplier;
-                    
-                    $waypoint = [$midLat + $offsetLat, $midLng + $offsetLng];
-                    $points = [$start, $waypoint, $end];
+                // Calculate direct distance
+                $directDistance = $this->calculateDistance($start, $end);
+                
+                // Determine if we need detour points for longer route
+                $needsDetour = $requestedDistance && ($requestedDistance > $directDistance * 1.2);
+                $waypointCount = $needsDetour ? 2 : 1; // More waypoints for longer routes
+                
+                // Calculate midpoint with perpendicular offset
+                $midLat = ($start[0] + $end[0]) / 2;
+                $midLng = ($start[1] + $end[1]) / 2;
+                
+                $dx = $end[1] - $start[1];
+                $dy = $end[0] - $start[0];
+                
+                // DIFFERENT offsets for ALL 3 variants (no more 0 offset!)
+                $offsetMultipliers = [0.25, -0.3, 0.4]; // All variants get different routes
+                $offsetMultiplier = $offsetMultipliers[$variantIndex % 3];
+                
+                // Increase offset if user wants longer route
+                if ($needsDetour) {
+                    $offsetMultiplier *= 1.5;
                 }
+                
+                $offsetLng = -$dy * $offsetMultiplier;
+                $offsetLat = $dx * $offsetMultiplier;
+                
+                $waypoint = [$midLat + $offsetLat, $midLng + $offsetLng];
+                $points = [$start, $waypoint];
+                
+                // Add second waypoint for extra distance if needed
+                if ($waypointCount > 1) {
+                    $secondWaypoint = [
+                        $midLat - $offsetLat * 0.5,
+                        $midLng - $offsetLng * 0.5,
+                    ];
+                    $points[] = $secondWaypoint;
+                }
+                
+                $points[] = $end;
+                
+                Log::info('Added geometric waypoints for route variation', [
+                    'variant' => $variantIndex,
+                    'waypoint_count' => $waypointCount,
+                    'offset_multiplier' => $offsetMultiplier,
+                    'direct_distance_km' => round($directDistance / 1000, 1),
+                    'requested_distance_km' => $requestedDistance ? round($requestedDistance / 1000, 1) : 'none',
+                    'needs_detour' => $needsDetour,
+                ]);
             }
         }
         

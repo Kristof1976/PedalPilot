@@ -246,6 +246,11 @@ export default function FiltersPanelNew({ onGenerate }: Props) {
             <div className="form-group">
               <label className="form-group-label">
                 Afstand: {distance || 25} km
+                {!isLoop && (
+                  <span className="text-xs text-slate-400 ml-2 font-normal">
+                    (optioneel - voor langere, scenic routes)
+                  </span>
+                )}
               </label>
               <input
                 type="range"
@@ -260,6 +265,11 @@ export default function FiltersPanelNew({ onGenerate }: Props) {
                 <span>5 km</span>
                 <span>100 km</span>
               </div>
+              {!isLoop && (
+                <p className="text-xs text-slate-500 mt-1">
+                  💡 Voor A→B routes voegt een hogere afstand scenic omwegen toe
+                </p>
+              )}
             </div>
 
             {/* Moeilijkheid & Route Voorkeur in één rij */}
