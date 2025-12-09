@@ -19,6 +19,12 @@ class RouteController extends Controller
 
     public function plan(Request $request)
     {
+        // Increase execution time for complex routes with waypoints
+        set_time_limit(120); // 2 minutes
+        
+        $startTime = microtime(true);
+        Log::info('🚴 Route planning started');
+        
         $validated = $request->validate([
             'startLocation' => 'required|string|max:255',
             'endLocation' => 'nullable|string|max:255',
@@ -60,12 +66,66 @@ class RouteController extends Controller
         }
 
         try {
-            // Step 1: Pre-geocode locations once to avoid repeated API calls
+            // Step 1: Pre-geocode locations AND waypoints once to avoid repeated API calls
             $startCoords = $this->routeService->geocodeLocation($validated['startLocation']);
             $endCoords = null;
             
             if (!$validated['isLoop'] && !empty($validated['endLocation'])) {
                 $endCoords = $this->routeService->geocodeLocation($validated['endLocation']);
+            }
+
+            // Pre-geocode all waypoints ONCE
+            $waypointCoords = [];
+            if (!empty($validated['waypoints'])) {
+                Log::info('Pre-geocoding waypoints once for all variants', [
+                    'waypoint_count' => count($validated['waypoints']),
+                ]);
+                
+                foreach ($validated['waypoints'] as $index => $waypoint) {
+                    $coords = $this->routeService->geocodeWaypoint($waypoint);
+                    if ($coords) {
+                        // Check for exact duplicates (same coordinates to 6 decimals = ~10cm precision)
+                        // This catches geocoding errors but allows nearby POIs
+                        $isDuplicate = false;
+                        $duplicateIndex = -1;
+                        foreach ($waypointCoords as $existingIndex => $existing) {
+                            $latDiff = abs($existing['coords'][0] - $coords[0]);
+                            $lngDiff = abs($existing['coords'][1] - $coords[1]);
+                            
+                            // Only skip if EXACTLY the same (geocoding returned same result)
+                            if ($latDiff < 0.000001 && $lngDiff < 0.000001) {
+                                $isDuplicate = true;
+                                $duplicateIndex = $existingIndex;
+                                Log::warning('⚠️ Skipping duplicate waypoint (exact same coordinates)', [
+                                    'waypoint' => $waypoint,
+                                    'coords' => $coords,
+                                    'duplicate_of' => $existing['coords'],
+                                    'duplicate_of_name' => $existing['name'],
+                                ]);
+                                break;
+                            }
+                        }
+                        
+                        if (!$isDuplicate) {
+                            $waypointCoords[] = [
+                                'name' => $waypoint,
+                                'coords' => $coords,
+                            ];
+                            Log::info('✅ Waypoint pre-geocoded', ['waypoint' => $waypoint, 'coords' => $coords]);
+                        }
+                    } else {
+                        Log::warning('❌ Failed to pre-geocode waypoint', ['waypoint' => $waypoint]);
+                    }
+                }
+                
+                // Extract only coordinates for route service
+                $coordsOnly = array_map(function($item) {
+                    return $item['coords'];
+                }, $waypointCoords);
+                
+                // Replace waypoints with pre-geocoded coordinates (no duplicates)
+                $validated['waypointCoords'] = $coordsOnly;
+                unset($validated['waypoints']); // Remove text waypoints to avoid re-geocoding
             }
 
             // Step 2: Generate actual routes for each suggestion (with POIs)
@@ -127,6 +187,17 @@ class RouteController extends Controller
                     'suitability' => '',
                 ];
                 
+                // Add user waypoints as markers if they were provided
+                $userWaypointMarkers = [];
+                if (!empty($coordsOnly)) {
+                    foreach ($coordsOnly as $coords) {
+                        $userWaypointMarkers[] = [
+                            'lat' => $coords[1],
+                            'lng' => $coords[0],
+                        ];
+                    }
+                }
+                
                 $finalRoutes[] = [
                     'id' => $index,
                     'title' => $suggestion['title'],
@@ -134,13 +205,23 @@ class RouteController extends Controller
                     'highlights' => $suggestion['highlights'] ?? '',
                     'suitability' => $suggestion['suitability'] ?? '',
                     'route' => $route,
+                    'user_waypoints' => $userWaypointMarkers, // Add waypoint coordinates for map markers
                 ];
             }
+
+            $totalTime = round((microtime(true) - $startTime) * 1000);
+            Log::info('✅ Route planning completed', [
+                'total_time_ms' => $totalTime,
+                'route_count' => count($finalRoutes),
+            ]);
 
             return response()->json([
                 'success' => true,
                 'routes' => $finalRoutes,
                 'criteria' => $validated,
+                'performance' => [
+                    'total_time_ms' => $totalTime,
+                ],
             ]);
         } catch (\Exception $e) {
             Log::error('Route planning failed', [

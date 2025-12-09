@@ -1,5 +1,5 @@
 // usePlanner.ts
-import { createContext, useContext, useState } from 'react';
+import { createContext, useContext, useState, useEffect } from 'react';
 
 type RouteType = 'recreatief' | 'sport' | 'mtb' | 'sightseeing' | 'familie' | '';
 type Difficulty = 'easy' | 'medium' | 'hard' | '';
@@ -36,6 +36,7 @@ interface RouteVariant {
     pois?: POI[];
     strategic_waypoints?: POI[];
   };
+  user_waypoints?: { lat: number; lng: number }[]; // User-provided waypoints (tussenstops)
 }
 
 interface PlannerContextType {
@@ -104,8 +105,8 @@ export function usePlannerState() {
   // Waypoints
   const [waypoints, setWaypoints] = useState<string[]>([]);
   
-  // Route Parameters
-  const [distance, setDistance] = useState<number | '' | null>(25); // Default 25km
+  // Route Parameters - distance defaults to 25 for loops, null for A→B
+  const [distance, setDistance] = useState<number | '' | null>(25);
   const [duration, setDuration] = useState<number | ''>('');
   const [difficulty, setDifficulty] = useState<Difficulty>('');
   
@@ -130,12 +131,21 @@ export function usePlannerState() {
   const [selectedRoute, setSelectedRoute] = useState<RouteVariant | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
 
+  // Effect: Reset distance when switching between loop and A→B
+  // Only trigger on isLoop change, NOT on distance change to avoid interfering with toggle button
+  useEffect(() => {
+    if (isLoop) {
+      setDistance(25); // Default for loops
+    } else {
+      setDistance(null); // Clear for A→B (user can add via toggle button)
+    }
+  }, [isLoop]); // Only depend on isLoop, not distance!
+
   const generateRoutes = async () => {
-    const criteria = {
+    const criteria: any = {
       startLocation,
       endLocation: !isLoop ? endLocation : null,
       waypoints: waypoints.filter(w => w.trim() !== ''), // Only non-empty waypoints
-      distance,
       duration,
       difficulty,
       routeType,
@@ -144,6 +154,11 @@ export function usePlannerState() {
       preferences,
       isLoop,
     };
+
+    // Only include distance if it has a value
+    if (distance !== null && distance !== '' && distance !== undefined) {
+      criteria.distance = distance;
+    }
 
     console.log('🚴 Generating route with:', criteria);
     

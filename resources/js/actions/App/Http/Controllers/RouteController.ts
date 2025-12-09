@@ -61,7 +61,7 @@ plan.form = planForm
 
 /**
 * @see \App\Http\Controllers\RouteController::reverseGeocode
-* @see app/Http/Controllers/RouteController.php:176
+* @see app/Http/Controllers/RouteController.php:257
 * @route '/api/geocode/reverse'
 */
 export const reverseGeocode = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -76,7 +76,7 @@ reverseGeocode.definition = {
 
 /**
 * @see \App\Http\Controllers\RouteController::reverseGeocode
-* @see app/Http/Controllers/RouteController.php:176
+* @see app/Http/Controllers/RouteController.php:257
 * @route '/api/geocode/reverse'
 */
 reverseGeocode.url = (options?: RouteQueryOptions) => {
@@ -89,7 +89,7 @@ reverseGeocode.url = (options?: RouteQueryOptions) => {
 
 /**
 * @see \App\Http\Controllers\RouteController::reverseGeocode
-* @see app/Http/Controllers/RouteController.php:176
+* @see app/Http/Controllers/RouteController.php:257
 * @route '/api/geocode/reverse'
 */
 reverseGeocode.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -99,7 +99,7 @@ reverseGeocode.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
 
 /**
 * @see \App\Http\Controllers\RouteController::reverseGeocode
-* @see app/Http/Controllers/RouteController.php:176
+* @see app/Http/Controllers/RouteController.php:257
 * @route '/api/geocode/reverse'
 */
 reverseGeocode.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -109,7 +109,7 @@ reverseGeocode.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => 
 
 /**
 * @see \App\Http\Controllers\RouteController::reverseGeocode
-* @see app/Http/Controllers/RouteController.php:176
+* @see app/Http/Controllers/RouteController.php:257
 * @route '/api/geocode/reverse'
 */
 const reverseGeocodeForm = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -119,7 +119,7 @@ const reverseGeocodeForm = (options?: RouteQueryOptions): RouteFormDefinition<'g
 
 /**
 * @see \App\Http\Controllers\RouteController::reverseGeocode
-* @see app/Http/Controllers/RouteController.php:176
+* @see app/Http/Controllers/RouteController.php:257
 * @route '/api/geocode/reverse'
 */
 reverseGeocodeForm.get = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -129,7 +129,7 @@ reverseGeocodeForm.get = (options?: RouteQueryOptions): RouteFormDefinition<'get
 
 /**
 * @see \App\Http\Controllers\RouteController::reverseGeocode
-* @see app/Http/Controllers/RouteController.php:176
+* @see app/Http/Controllers/RouteController.php:257
 * @route '/api/geocode/reverse'
 */
 reverseGeocodeForm.head = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -146,7 +146,7 @@ reverseGeocode.form = reverseGeocodeForm
 
 /**
 * @see \App\Http\Controllers\RouteController::exportGpx
-* @see app/Http/Controllers/RouteController.php:235
+* @see app/Http/Controllers/RouteController.php:316
 * @route '/api/export/gpx'
 */
 export const exportGpx = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -161,7 +161,7 @@ exportGpx.definition = {
 
 /**
 * @see \App\Http\Controllers\RouteController::exportGpx
-* @see app/Http/Controllers/RouteController.php:235
+* @see app/Http/Controllers/RouteController.php:316
 * @route '/api/export/gpx'
 */
 exportGpx.url = (options?: RouteQueryOptions) => {
@@ -174,7 +174,7 @@ exportGpx.url = (options?: RouteQueryOptions) => {
 
 /**
 * @see \App\Http\Controllers\RouteController::exportGpx
-* @see app/Http/Controllers/RouteController.php:235
+* @see app/Http/Controllers/RouteController.php:316
 * @route '/api/export/gpx'
 */
 exportGpx.post = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -184,7 +184,7 @@ exportGpx.post = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
 
 /**
 * @see \App\Http\Controllers\RouteController::exportGpx
-* @see app/Http/Controllers/RouteController.php:235
+* @see app/Http/Controllers/RouteController.php:316
 * @route '/api/export/gpx'
 */
 const exportGpxForm = (options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -194,7 +194,7 @@ const exportGpxForm = (options?: RouteQueryOptions): RouteFormDefinition<'post'>
 
 /**
 * @see \App\Http\Controllers\RouteController::exportGpx
-* @see app/Http/Controllers/RouteController.php:235
+* @see app/Http/Controllers/RouteController.php:316
 * @route '/api/export/gpx'
 */
 exportGpxForm.post = (options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({

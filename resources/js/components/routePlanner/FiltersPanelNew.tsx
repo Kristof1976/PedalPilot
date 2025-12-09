@@ -37,12 +37,12 @@ export default function FiltersPanelNew({ onGenerate }: Props) {
 
   const [gettingLocation, setGettingLocation] = useState(false);
   
-  // Accordion state
+  // Accordion state - all open by default for better UX
   const [openSections, setOpenSections] = useState({
     basic: true,
-    waypoints: false,
-    preferences: false,
-    terrain: false,
+    waypoints: true,
+    preferences: true,
+    terrain: true,
   });
 
   const toggleSection = (section: keyof typeof openSections) => {
@@ -126,17 +126,23 @@ export default function FiltersPanelNew({ onGenerate }: Props) {
 
   const handleTerrainToggle = (terrainType: 'natuur' | 'stad' | 'gemengd') => {
     if (terrain.includes(terrainType)) {
-      setTerrain(terrain.filter((t) => t !== terrainType));
+      const newTerrain = terrain.filter((t) => t !== terrainType);
+      console.log('🔧 Removing terrain:', terrainType, 'new terrain:', newTerrain);
+      setTerrain(newTerrain);
     } else {
-      setTerrain([...terrain, terrainType]);
+      const newTerrain = [...terrain, terrainType];
+      console.log('🔧 Adding terrain:', terrainType, 'new terrain:', newTerrain);
+      setTerrain(newTerrain);
     }
   };
 
   const handlePreferenceToggle = (pref: keyof typeof preferences) => {
-    setPreferences({
+    const newPreferences = {
       ...preferences,
       [pref]: !preferences[pref],
-    });
+    };
+    console.log('🔧 Toggling preference:', pref, 'new state:', newPreferences);
+    setPreferences(newPreferences);
   };
 
   const addWaypoint = () => {
@@ -244,30 +250,46 @@ export default function FiltersPanelNew({ onGenerate }: Props) {
 
             {/* Afstand */}
             <div className="form-group">
-              <label className="form-group-label">
-                Afstand: {distance || 25} km
+              <div className="flex items-center justify-between mb-2">
+                <label className="form-group-label">
+                  {isLoop ? 'Afstand' : 'Afstand (optioneel)'}
+                  {distance ? `: ${distance} km` : ': Standaard kortste route'}
+                </label>
                 {!isLoop && (
-                  <span className="text-xs text-slate-400 ml-2 font-normal">
-                    (optioneel - voor langere, scenic routes)
-                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setDistance(distance ? null : 25)}
+                    className="text-xs px-2 py-1 rounded bg-slate-700 hover:bg-slate-600 transition-colors"
+                  >
+                    {distance ? '❌ Verwijder' : '➕ Voeg toe'}
+                  </button>
                 )}
-              </label>
-              <input
-                type="range"
-                min="5"
-                max="100"
-                step="5"
-                value={distance || 25}
-                onChange={(e) => setDistance(Number(e.target.value))}
-                className="w-full accent-blue-500"
-              />
-              <div className="flex justify-between text-xs text-slate-400 mt-1">
-                <span>5 km</span>
-                <span>100 km</span>
               </div>
-              {!isLoop && (
+              {(isLoop || distance) && (
+                <>
+                  <input
+                    type="range"
+                    min="5"
+                    max="100"
+                    step="5"
+                    value={distance || 25}
+                    onChange={(e) => setDistance(Number(e.target.value))}
+                    className="w-full accent-blue-500"
+                  />
+                  <div className="flex justify-between text-xs text-slate-400 mt-1">
+                    <span>5 km</span>
+                    <span>100 km</span>
+                  </div>
+                </>
+              )}
+              {!isLoop && !distance && (
                 <p className="text-xs text-slate-500 mt-1">
-                  💡 Voor A→B routes voegt een hogere afstand scenic omwegen toe
+                  💡 Krijg kortste/snelste route. Klik "➕ Voeg toe" voor scenic omwegen.
+                </p>
+              )}
+              {!isLoop && distance && (
+                <p className="text-xs text-slate-500 mt-1">
+                  💡 Hogere afstand dan direct = scenic omwegen
                 </p>
               )}
             </div>

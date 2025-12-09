@@ -90,21 +90,35 @@ class RouteService
         $preference = $criteria['routePreference'] ?? 'balanced';
         
         // Check if user specified waypoints (tussenstops) - THIS TAKES PRIORITY!
-        $hasUserWaypoints = !empty($criteria['waypoints']);
+        $hasUserWaypoints = !empty($criteria['waypoints']) || !empty($criteria['waypointCoords']);
         
-        // If user specified waypoints, geocode them and create a multi-point route
+        // If user specified waypoints, geocode them (or use pre-geocoded) and create a multi-point route
         if ($hasUserWaypoints) {
-            Log::info('🎯 User waypoints detected, geocoding...', ['waypoints' => $criteria['waypoints']]);
-            
             $waypointCoords = [];
-            foreach ($criteria['waypoints'] as $waypoint) {
-                Log::info('Geocoding waypoint', ['waypoint' => $waypoint]);
-                $coords = $this->geocodeWaypoint($waypoint);
-                if ($coords) {
-                    Log::info('✅ Waypoint geocoded', ['waypoint' => $waypoint, 'coords' => $coords]);
-                    $waypointCoords[] = [$coords[1], $coords[0]]; // Convert to [lat, lng]
-                } else {
-                    Log::warning('❌ Failed to geocode waypoint', ['waypoint' => $waypoint]);
+            
+            // Use pre-geocoded coordinates if available
+            if (!empty($criteria['waypointCoords'])) {
+                Log::info('🎯 Using pre-geocoded waypoints for loop', [
+                    'waypoint_count' => count($criteria['waypointCoords']),
+                ]);
+                
+                foreach ($criteria['waypointCoords'] as $coords) {
+                    $waypointCoords[] = [$coords[1], $coords[0]]; // Convert from [lng, lat] to [lat, lng]
+                }
+            }
+            // Fallback: geocode waypoints (slower)
+            elseif (!empty($criteria['waypoints'])) {
+                Log::info('🎯 User waypoints detected, geocoding...', ['waypoints' => $criteria['waypoints']]);
+                
+                foreach ($criteria['waypoints'] as $waypoint) {
+                    Log::info('Geocoding waypoint', ['waypoint' => $waypoint]);
+                    $coords = $this->geocodeWaypoint($waypoint);
+                    if ($coords) {
+                        Log::info('✅ Waypoint geocoded', ['waypoint' => $waypoint, 'coords' => $coords]);
+                        $waypointCoords[] = [$coords[1], $coords[0]]; // Convert to [lat, lng]
+                    } else {
+                        Log::warning('❌ Failed to geocode waypoint', ['waypoint' => $waypoint]);
+                    }
                 }
             }
             
@@ -221,23 +235,14 @@ class RouteService
             'variant' => $variantIndex,
         ]);
         
-        // Use GraphHopper multi-point routing
+        // Use GraphHopper multi-point routing (without flexible mode for free tier)
         $preference = $criteria['routePreference'] ?? 'balanced';
         $options = $this->applyRoutePreference([], $preference, false);
         
-        // Add variation via alternative routes parameter
-        $options['algorithm'] = 'alternative_route';
-        $options['alternative_route.max_paths'] = 3;
-        $options['ch.disable'] = true; // Disable contraction hierarchies for more flexibility
+        // Note: Free tier does NOT support alternative_route or ch.disable
+        // Create variation through waypoint ordering instead
         
         $response = $this->graphhopper->route($points, $profile, $options);
-        
-        // For variants 1 and 2, try to use alternative paths if available
-        $pathIndex = min($variantIndex, count($response['paths'] ?? []) - 1);
-        if ($pathIndex > 0 && isset($response['paths'][$pathIndex])) {
-            // Temporarily replace first path with alternative
-            $response['paths'][0] = $response['paths'][$pathIndex];
-        }
         
         $route = $this->formatGraphHopperResponse($response, $criteria);
         
@@ -603,15 +608,47 @@ class RouteService
         // Start with basic route points
         $points = [$start];
         
-        // Add user-defined waypoints if provided
-        if (!empty($criteria['waypoints'])) {
-            foreach ($criteria['waypoints'] as $waypoint) {
+        $hasUserWaypoints = !empty($criteria['waypointCoords']) || !empty($criteria['waypoints']);
+        
+        // Add user-defined waypoints - check for pre-geocoded coordinates first
+        if (!empty($criteria['waypointCoords'])) {
+            // Use pre-geocoded coordinates (much faster!)
+            Log::info('Using pre-geocoded waypoint coordinates', [
+                'waypoint_count' => count($criteria['waypointCoords']),
+                'coordinates' => $criteria['waypointCoords'],
+            ]);
+            
+            foreach ($criteria['waypointCoords'] as $index => $coords) {
+                // Convert from [lng, lat] to [lat, lng]
+                $points[] = [$coords[1], $coords[0]];
+                Log::info("  Waypoint {$index}: [{$coords[1]}, {$coords[0]}]");
+            }
+        }
+        elseif (!empty($criteria['waypoints'])) {
+            // Fallback: geocode waypoints (slower, only if not pre-geocoded)
+            Log::info('Geocoding user waypoints for A→B route', [
+                'waypoint_count' => count($criteria['waypoints']),
+                'waypoints' => $criteria['waypoints'],
+            ]);
+            
+            foreach ($criteria['waypoints'] as $index => $waypoint) {
+                $startTime = microtime(true);
                 $coords = $this->geocodeWaypoint($waypoint); // Use Nominatim-first geocoding
+                $elapsed = round((microtime(true) - $startTime) * 1000);
+                
                 if ($coords) {
                     // Convert from [lng, lat] to [lat, lng]
                     $points[] = [$coords[1], $coords[0]];
+                    Log::info('✅ Waypoint geocoded', [
+                        'waypoint' => $waypoint,
+                        'coords' => $coords,
+                        'elapsed_ms' => $elapsed,
+                    ]);
                 } else {
-                    Log::warning('Failed to geocode waypoint', ['waypoint' => $waypoint]);
+                    Log::warning('❌ Failed to geocode waypoint', [
+                        'waypoint' => $waypoint,
+                        'elapsed_ms' => $elapsed,
+                    ]);
                 }
             }
         }
@@ -619,24 +656,144 @@ class RouteService
         // Add end point
         $points[] = $end;
         
-        // If no user waypoints, add intelligent or geometric waypoints for variation
-        if (empty($criteria['waypoints'])) {
+        Log::info('Route points before distance adjustment', [
+            'point_count' => count($points),
+            'has_user_waypoints' => $hasUserWaypoints,
+        ]);
+        
+        // Check if user wants a longer route (via distance parameter)
+        $variantIndex = $criteria['variantIndex'] ?? 0;
+        $requestedDistance = isset($criteria['distance']) && $criteria['distance'] > 0 ? $criteria['distance'] * 1000 : null;
+        
+        if ($requestedDistance && $hasUserWaypoints) {
+            // Estimate current route distance through all waypoints
+            $estimatedDistance = 0;
+            for ($i = 0; $i < count($points) - 1; $i++) {
+                $estimatedDistance += $this->calculateDistance($points[$i], $points[$i + 1]);
+            }
+            
+            $wantsLongerRoute = $requestedDistance > $estimatedDistance * 1.15;
+            
+            Log::info('Distance check for user waypoint route', [
+                'requested_km' => round($requestedDistance / 1000, 1),
+                'estimated_km' => round($estimatedDistance / 1000, 1),
+                'wants_longer' => $wantsLongerRoute,
+            ]);
+            
+            // Add detour waypoints between user waypoints to extend the route
+            // BUT: GraphHopper API has max 5 waypoints limit!
+            if ($wantsLongerRoute) {
+                $totalPoints = count($points);
+                
+                // Only add detours if we won't exceed GraphHopper's 5-point limit
+                if ($totalPoints <= 3) {
+                    // We can safely add 1 detour point (3 + 1 = 4, still under 5)
+                    $p1 = $points[0]; // Start
+                    $p2 = $points[1]; // First waypoint
+                    
+                    $midLat = ($p1[0] + $p2[0]) / 2;
+                    $midLng = ($p1[1] + $p2[1]) / 2;
+                    
+                    $dx = $p2[1] - $p1[1];
+                    $dy = $p2[0] - $p1[0];
+                    
+                    // Use different offset directions and magnitudes per variant
+                    $offsetConfigs = [
+                        ['multiplier' => 0.35, 'angle' => 90],   // Perpendicular right
+                        ['multiplier' => 0.4, 'angle' => -90],   // Perpendicular left
+                        ['multiplier' => 0.45, 'angle' => 60],   // Diagonal
+                    ];
+                    $config = $offsetConfigs[$variantIndex % 3];
+                    
+                    // Apply rotation to create different detour angles
+                    $angleRad = deg2rad($config['angle']);
+                    $offsetLng = (-$dy * cos($angleRad) - $dx * sin($angleRad)) * $config['multiplier'];
+                    $offsetLat = (-$dy * sin($angleRad) + $dx * cos($angleRad)) * $config['multiplier'];
+                    
+                    $detourPoint = [$midLat + $offsetLat, $midLng + $offsetLng];
+                    
+                    // Insert detour after start point
+                    array_splice($points, 1, 0, [$detourPoint]);
+                    
+                    Log::info('Added single detour waypoint to extend route', [
+                        'variant' => $variantIndex,
+                        'old_point_count' => $totalPoints,
+                        'new_point_count' => count($points),
+                    ]);
+                } else {
+                    Log::warning('Cannot add detours - already at/near GraphHopper 5-point limit', [
+                        'current_points' => $totalPoints,
+                        'max_allowed' => 5,
+                    ]);
+                }
+            }
+        }
+        
+        // If no user waypoints, decide whether to add intelligent or geometric waypoints
+        elseif (!$hasUserWaypoints) {
+            // Calculate direct distance
+            $directDistance = $this->calculateDistance($start, $end);
+            
+            // Determine if user wants scenic route (longer than direct)
+            $wantsLongerRoute = $requestedDistance && ($requestedDistance > $directDistance * 1.15);
+            
+            // Check if user wants intelligent waypoints (POI-based)
             $useIntelligentWaypoints = $this->shouldUseIntelligentWaypoints($criteria);
             
-            if ($useIntelligentWaypoints && $preference !== 'fastest') {
-                // Use POI-based waypoints for scenic/balanced routes
+            // For "fastest" preference: NEVER add waypoints (direct route always)
+            if ($preference === 'fastest') {
+                Log::info('Direct A→B route - fastest preference, no waypoints', [
+                    'variant' => $variantIndex,
+                    'direct_distance_km' => round($directDistance / 1000, 1),
+                ]);
+            }
+            // Use intelligent (POI-based) waypoints if user has preferences/terrain/scenic
+            elseif ($useIntelligentWaypoints) {
                 $points = $this->findIntelligentWaypointsForRoute($start, $end, $criteria);
-            } else {
-                // Add geometric waypoints for variation - ALWAYS for all 3 variants
-                $variantIndex = $criteria['variantIndex'] ?? 0;
-                $requestedDistance = isset($criteria['distance']) ? $criteria['distance'] * 1000 : null; // km to meters
                 
-                // Calculate direct distance
-                $directDistance = $this->calculateDistance($start, $end);
+                // If user wants a longer route AND we have intelligent waypoints,
+                // add geometric waypoints to make the route longer while keeping POIs
+                if ($wantsLongerRoute && count($points) < 4) {
+                    // Insert geometric detour waypoint between start and first POI
+                    $firstPOI = $points[1] ?? $end;
+                    
+                    $midLat = ($start[0] + $firstPOI[0]) / 2;
+                    $midLng = ($start[1] + $firstPOI[1]) / 2;
+                    
+                    $dx = $firstPOI[1] - $start[1];
+                    $dy = $firstPOI[0] - $start[0];
+                    
+                    $offsetMultipliers = [0.25, -0.3, 0.35];
+                    $offsetMultiplier = $offsetMultipliers[$variantIndex % 3];
+                    
+                    $offsetLng = -$dy * $offsetMultiplier * 1.5; // Larger offset for scenic route
+                    $offsetLat = $dx * $offsetMultiplier * 1.5;
+                    
+                    $detourPoint = [$midLat + $offsetLat, $midLng + $offsetLng];
+                    
+                    // Insert detour after start point
+                    array_splice($points, 1, 0, [$detourPoint]);
+                    
+                    Log::info('Added geometric detour to intelligent waypoint route', [
+                        'variant' => $variantIndex,
+                        'requested_distance_km' => round($requestedDistance / 1000, 1),
+                        'waypoint_count' => count($points),
+                    ]);
+                }
                 
-                // Determine if we need detour points for longer route
-                $needsDetour = $requestedDistance && ($requestedDistance > $directDistance * 1.2);
-                $waypointCount = $needsDetour ? 2 : 1; // More waypoints for longer routes
+                Log::info('Using intelligent POI waypoints for A→B route', [
+                    'variant' => $variantIndex,
+                    'preference' => $preference,
+                    'has_preferences' => !empty($criteria['preferences']),
+                    'has_terrain' => !empty($criteria['terrain']),
+                    'wants_longer_route' => $wantsLongerRoute,
+                    'final_waypoint_count' => count($points),
+                ]);
+            }
+            // Add geometric waypoints for variation (balanced routes or longer distance)
+            elseif ($wantsLongerRoute || $preference === 'balanced') {
+                // Determine waypoint count based on distance request
+                $waypointCount = $wantsLongerRoute ? 2 : 1;
                 
                 // Calculate midpoint with perpendicular offset
                 $midLat = ($start[0] + $end[0]) / 2;
@@ -645,13 +802,13 @@ class RouteService
                 $dx = $end[1] - $start[1];
                 $dy = $end[0] - $start[0];
                 
-                // DIFFERENT offsets for ALL 3 variants (no more 0 offset!)
-                $offsetMultipliers = [0.25, -0.3, 0.4]; // All variants get different routes
+                // DIFFERENT offsets for ALL 3 variants
+                $offsetMultipliers = [0.15, -0.2, 0.25]; // Smaller offsets for subtle variation
                 $offsetMultiplier = $offsetMultipliers[$variantIndex % 3];
                 
-                // Increase offset if user wants longer route
-                if ($needsDetour) {
-                    $offsetMultiplier *= 1.5;
+                // Increase offset significantly if user wants longer route
+                if ($wantsLongerRoute) {
+                    $offsetMultiplier *= 2.0; // Double the offset for scenic detours
                 }
                 
                 $offsetLng = -$dy * $offsetMultiplier;
@@ -663,8 +820,8 @@ class RouteService
                 // Add second waypoint for extra distance if needed
                 if ($waypointCount > 1) {
                     $secondWaypoint = [
-                        $midLat - $offsetLat * 0.5,
-                        $midLng - $offsetLng * 0.5,
+                        $midLat - $offsetLat * 0.6,
+                        $midLng - $offsetLng * 0.6,
                     ];
                     $points[] = $secondWaypoint;
                 }
@@ -677,7 +834,15 @@ class RouteService
                     'offset_multiplier' => $offsetMultiplier,
                     'direct_distance_km' => round($directDistance / 1000, 1),
                     'requested_distance_km' => $requestedDistance ? round($requestedDistance / 1000, 1) : 'none',
-                    'needs_detour' => $needsDetour,
+                    'wants_longer_route' => $wantsLongerRoute,
+                    'preference' => $preference,
+                ]);
+            } else {
+                // Default: direct route (no special criteria)
+                Log::info('Direct A→B route - no special criteria', [
+                    'variant' => $variantIndex,
+                    'preference' => $preference,
+                    'direct_distance_km' => round($directDistance / 1000, 1),
                 ]);
             }
         }
@@ -973,11 +1138,19 @@ class RouteService
     protected function searchNominatim(string $query): ?array
     {
         try {
-            $response = Http::timeout(10)->get('https://nominatim.openstreetmap.org/search', [
-                'q' => $query,
+            // First try: with ", België" suffix and countrycodes
+            $searchQuery = $query;
+            if (stripos($query, 'België') === false && stripos($query, 'Belgium') === false) {
+                $searchQuery = $query . ', België';
+            }
+            
+            // 5 second timeout for first attempt
+            $response = Http::timeout(5)->get('https://nominatim.openstreetmap.org/search', [
+                'q' => $searchQuery,
                 'format' => 'json',
                 'limit' => 1,
                 'addressdetails' => 1,
+                'countrycodes' => 'be',
             ]);
 
             if ($response->successful()) {
@@ -988,7 +1161,33 @@ class RouteService
                 }
             }
         } catch (\Exception $e) {
-            Log::error('Nominatim search failed', ['query' => $query, 'error' => $e->getMessage()]);
+            // If timeout or error, try again WITHOUT ", België" suffix (faster)
+            if (str_contains($e->getMessage(), 'timed out') || str_contains($e->getMessage(), 'timeout')) {
+                Log::warning('Nominatim timeout with suffix, retrying without', ['query' => $query]);
+                
+                try {
+                    $response = Http::timeout(5)->get('https://nominatim.openstreetmap.org/search', [
+                        'q' => $query, // Original query without suffix
+                        'format' => 'json',
+                        'limit' => 1,
+                        'addressdetails' => 1,
+                        'countrycodes' => 'be',
+                    ]);
+
+                    if ($response->successful()) {
+                        $data = $response->json();
+                        if (!empty($data)) {
+                            $result = $data[0];
+                            Log::info('✅ Nominatim success on retry', ['query' => $query]);
+                            return [(float)$result['lon'], (float)$result['lat']];
+                        }
+                    }
+                } catch (\Exception $retryError) {
+                    Log::error('Nominatim retry also failed', ['query' => $query, 'error' => $retryError->getMessage()]);
+                }
+            } else {
+                Log::error('Nominatim search failed', ['query' => $query, 'error' => $e->getMessage()]);
+            }
         }
 
         return null;
@@ -996,8 +1195,9 @@ class RouteService
 
     /**
      * Geocode with fallback to Nominatim for waypoints
+     * Public method to allow pre-geocoding in controller
      */
-    protected function geocodeWaypoint(string $location): ?array
+    public function geocodeWaypoint(string $location): ?array
     {
         // First try Nominatim (better for POI names)
         $coords = $this->searchNominatim($location);

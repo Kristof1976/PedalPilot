@@ -118,6 +118,7 @@ export default function MapArea() {
   const route = selectedRoute?.route.coordinates || [];
   const pois = selectedRoute?.route.pois || [];
   const strategicWaypoints = selectedRoute?.route.strategic_waypoints || [];
+  const userWaypoints = selectedRoute?.user_waypoints || []; // User-provided waypoints
   const [mapError, setMapError] = React.useState<string | null>(null);
 
   // Track position relative to route
@@ -197,6 +198,18 @@ export default function MapArea() {
                 <Popup><strong>Finish 🏁</strong></Popup>
               </Marker>
             )}
+            
+            {/* User waypoints (tussenstops) */}
+            {userWaypoints.length > 0 && userWaypoints.map((waypoint, index) => (
+              <Marker 
+                key={`user-waypoint-${index}`}
+                position={[waypoint.lat, waypoint.lng]}
+              >
+                <Popup>
+                  <strong>Tussenstop {index + 1} 📍</strong>
+                </Popup>
+              </Marker>
+            ))}
             
             {/* Toon POIs langs de route */}
             {pois.length > 0 && pois.map((poi) => (
